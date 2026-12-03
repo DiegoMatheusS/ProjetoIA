@@ -1,3 +1,12 @@
+## Hospedagem no Cloudflare (busca de ofertas)
+
+Ao sair do Railway, confira `GET /ofertas/descobrir/status` (com `X-API-Key`). A resposta lista em `pendencias` o que falta no ambiente novo.
+
+- **Token do Mercado Livre:** o refresh token é de uso único. Em Cloudflare Containers o disco some a cada reinício, e o token da variável de ambiente deixa de renovar. Configure `ML_TOKEN_ENCRYPTION_KEY`, `ML_TOKEN_STORE_R2_BUCKET` (bucket R2 privado), `R2_ENDPOINT`, `R2_ACCESS_KEY_ID` e `R2_SECRET_ACCESS_KEY`, e refaça o login em `/mercadolivre/oauth/autorizar`. Com Cloudflare Tunnel num computador próprio, `ML_TOKEN_STORE_PATH` em disco local continua valendo.
+- **`ML_REDIRECT_URI`:** troque o domínio do Railway pelo novo, aqui e no app do Mercado Livre.
+- **Índice web:** DuckDuckGo e Bing costumam bloquear IPs de servidor. Copie `BRAVE_SEARCH_API_KEY` e, se usar, `OPENAI_API_KEY` com `OPENAI_WEB_SEARCH=true`.
+- **Prazo:** `OFFER_SEARCH_DEADLINE_SECONDS` (padrão 22, 10–60) precisa ficar abaixo de `PRODUTO_IA_OFFERS_TIMEOUT_MS` no backend (padrão 45000).
+
 ## Agente e extensão 0.4.0
 
 Nomes técnicos, pesquisa de Produtos com ficha em metadados e captura da página estão no [guia do catálogo técnico](docs/technical-catalog-20261023.md).

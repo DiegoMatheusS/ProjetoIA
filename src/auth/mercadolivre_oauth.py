@@ -50,7 +50,7 @@ def _stored_token(name):
 
 def _env(name):
     # Quando o armazenamento persistente está configurado, ele tem prioridade.
-    # Isso permite sobreviver a restart/redeploy do Railway sem depender do .env
+    # Isso permite sobreviver a restart/redeploy (Railway, Cloudflare Containers) sem depender do .env
     # efêmero do container.
     if name in {"ML_ACCESS_TOKEN", "ML_REFRESH_TOKEN"}:
         stored = _stored_token(name)
@@ -125,7 +125,7 @@ def save_token_values(values: dict):
             os.environ["ML_ACCESS_TOKEN"] = access_token
         if refresh_token:
             os.environ["ML_REFRESH_TOKEN"] = refresh_token
-        return "ARQUIVO_PERSISTENTE_CRIPTOGRAFADO"
+        return token_storage_status()["modo"]
 
     save_env_values(
         {
