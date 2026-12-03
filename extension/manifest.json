@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Criabyte - Enviar oferta",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "description": "Envia a página atual e o link afiliado para o agente do Criabyte.",
   "permissions": [
     "activeTab",
@@ -14,7 +14,10 @@
     "https://*.criabyte.com.br/*",
     "https://*.up.railway.app/*",
     "http://localhost/*",
-    "http://127.0.0.1/*"
+    "http://127.0.0.1/*",
+    "https://*.mercadolivre.com.br/*",
+    "https://*.magazineluiza.com.br/*",
+    "https://*.amazon.com.br/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
@@ -23,7 +26,8 @@
     "128": "icons/icon128.png"
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   },
   "action": {
     "default_title": "Abrir Criabyte - Enviar oferta",
@@ -32,5 +36,19 @@
       "32": "icons/icon32.png"
     }
   },
-  "minimum_chrome_version": "124"
+  "minimum_chrome_version": "124",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://criabyte.com.br/admin/*",
+        "https://www.criabyte.com.br/admin/*",
+        "https://*.frontend-pc3d.pages.dev/admin/*",
+        "http://localhost/*"
+      ],
+      "js": [
+        "admin-bridge.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
 }

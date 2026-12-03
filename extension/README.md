@@ -1,6 +1,6 @@
 # Extensão Criabyte — envio de ofertas
 
-Versão **0.3.0**. [Guia de implantação e configuração](../docs/platform-upgrade-20261021.md).
+Versão **0.5.0**. A 0.5.0 também faz a **busca de ofertas** do painel admin pelo seu Chrome (Mercado Livre, Magalu e Amazon), porque as lojas bloqueiam a busca pelo servidor. Ao atualizar, aceite as novas permissões dessas lojas e mantenha o Chrome logado no Mercado Livre. [Guia de implantação e configuração](../docs/platform-upgrade-20261021.md).
 
 Extensão Manifest V3 focada no Google Chrome. A extensão envia a página do
 produto e o link afiliado para a Produto IA; toda a identificação e integração

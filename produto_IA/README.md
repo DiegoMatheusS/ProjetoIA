@@ -1,3 +1,9 @@
+## Busca de ofertas pelo navegador (extensão 0.5.0)
+
+Mercado Livre (login obrigatório), Magalu (desafio anti-robô) e Amazon (página vazia para clientes sem navegador) bloqueiam a busca feita pelo servidor. Com a extensão 0.5.0 instalada, **Descobrir Ofertas** abre a busca da loja numa aba em segundo plano do Chrome, lê os anúncios renderizados (link, título, preço, preço anterior e imagem) e envia em `candidatosNavegador` para `POST /ofertas/descobrir`. O ProjetoIA valida o link e o modelo pesquisado e não consulta a loja pelo servidor. Sem a extensão, o fluxo anterior continua.
+
+Para atualizar: em `chrome://extensions`, clique em **Recarregar** na extensão e aceite as novas permissões (Mercado Livre, Magalu e Amazon). Para o Mercado Livre, deixe o Chrome logado na sua conta.
+
 ## Hospedagem no Cloudflare (busca de ofertas)
 
 Ao sair do Railway, confira `GET /ofertas/descobrir/status` (com `X-API-Key`). A resposta lista em `pendencias` o que falta no ambiente novo.
