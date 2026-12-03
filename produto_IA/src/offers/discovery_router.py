@@ -24,6 +24,18 @@ from .search_intent import matches_search, normalized, offer_query, sold_kind
 router = APIRouter(prefix="/ofertas", tags=["Descoberta de ofertas"])
 _slots = asyncio.Semaphore(2)
 _logger = logging.getLogger("uvicorn.error")
+_DEFAULT_DEADLINE_SECONDS = 22
+
+
+def search_deadline_seconds():
+    """Prazo da busca; precisa ficar abaixo do timeout do backend (PRODUTO_IA_OFFERS_TIMEOUT_MS)."""
+    try:
+        value = float(os.getenv("OFFER_SEARCH_DEADLINE_SECONDS", _DEFAULT_DEADLINE_SECONDS))
+    except ValueError:
+        return _DEFAULT_DEADLINE_SECONDS
+    return min(60.0, max(10.0, value)) if math.isfinite(value) else _DEFAULT_DEADLINE_SECONDS
+
+
 _PARTNERS = {"MERCADO_LIVRE": "Mercado Livre", "MAGALU": "Magazine Luiza", "AMAZON": "Amazon"}
 
 
@@ -110,7 +122,7 @@ def search_offers(payload, factory=StoreCandidates):
         raise HTTPException(
             status_code=422, detail="Digite pelo menos dois caracteres para pesquisar."
         )
-    deadline = time.monotonic() + 22
+    deadline = time.monotonic() + search_deadline_seconds()
     source = factory(payload.loja, deadline)
     limit = payload.limite
     products, pending = {}, {}
@@ -216,10 +228,40 @@ def search_offers(payload, factory=StoreCandidates):
     }
 
 
-@router.post("/descobrir")
-async def discover_offers(
-    payload: OfferDiscoveryRequest, x_api_key: str | None = Header(default=None)
-):
+def integration_status():
+    """Indica o que precisa ser configurado no ambiente após mudar de hospedagem."""
+    from ..auth.mercadolivre_oauth import _env
+    from ..auth.mercadolivre_token_store import token_storage_status
+    from ..technical_ai.providers import OpenAIProvider
+
+    storage = token_storage_status()
+    openai = OpenAIProvider()
+    ml_token = bool(_env("ML_ACCESS_TOKEN"))
+    pending = []
+    if not ml_token:
+        pending.append("Mercado Livre sem token: faça o login OAuth em /mercadolivre/oauth/autorizar.")
+    if not storage["configurado"]:
+        pending.append("Token do Mercado Livre sem armazenamento persistente: configure ML_TOKEN_ENCRYPTION_KEY "
+                       "e ML_TOKEN_STORE_R2_BUCKET (ou ML_TOKEN_STORE_PATH em disco persistente).")
+    elif storage["erro"]:
+        pending.append("Falha ao ler o armazenamento de tokens do Mercado Livre: " + storage["erro"])
+    if not os.getenv("BRAVE_SEARCH_API_KEY", "").strip():
+        pending.append("BRAVE_SEARCH_API_KEY ausente: o índice web depende só de DuckDuckGo/Bing, que bloqueiam IPs de servidor.")
+    if not (openai.configured and openai.web_search):
+        pending.append("Busca web da OpenAI desligada (OPENAI_API_KEY + OPENAI_WEB_SEARCH=true).")
+    return {
+        "prazoBuscaSegundos": search_deadline_seconds(),
+        "mercadoLivre": {"tokenConfigurado": ml_token, "armazenamento": storage["modo"],
+                         "armazenamentoConfigurado": storage["configurado"],
+                         "refreshTokenPersistido": storage["refreshTokenPersistido"],
+                         "redirectUri": _env("ML_REDIRECT_URI")},
+        "indiceBrave": bool(os.getenv("BRAVE_SEARCH_API_KEY", "").strip()),
+        "buscaWebOpenAI": bool(openai.configured and openai.web_search),
+        "pendencias": pending,
+    }
+
+
+def _check_key(x_api_key):
     expected = os.getenv("PRODUTO_IA_API_KEY", "").strip()
     if not expected:
         raise HTTPException(
@@ -227,5 +269,18 @@ async def discover_offers(
         )
     if not x_api_key or not hmac.compare_digest(expected, x_api_key):
         raise HTTPException(status_code=401, detail="API key inválida")
+
+
+@router.get("/descobrir/status")
+async def discover_offers_status(x_api_key: str | None = Header(default=None)):
+    _check_key(x_api_key)
+    return await asyncio.to_thread(integration_status)
+
+
+@router.post("/descobrir")
+async def discover_offers(
+    payload: OfferDiscoveryRequest, x_api_key: str | None = Header(default=None)
+):
+    _check_key(x_api_key)
     async with _slots:
         return await asyncio.to_thread(search_offers, payload)
