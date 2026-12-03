@@ -1,3 +1,5 @@
+import { searchStoreInBrowser } from "./store-search.js";
+
 let panelWindowId = null;
 let lastNormalWindowId = null;
 
@@ -430,7 +432,21 @@ chrome.tabs.onUpdated.addListener(async (_tabId, changeInfo, tab) => {
   await saveProductUrl(tab.url);
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+const ADMIN_ORIGINS = /^(https:\/\/(www\.)?criabyte\.com\.br|https:\/\/[a-z0-9-]+\.frontend-pc3d\.pages\.dev|http:\/\/localhost(:\d+)?)$/;
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === "SEARCH_OFFERS_IN_BROWSER") {
+    // Só o painel admin (via admin-bridge.js) pode pedir buscas.
+    if (!sender.tab || !ADMIN_ORIGINS.test(sender.origin || "")) {
+      sendResponse({ ok: false, erro: "ORIGEM_NAO_PERMITIDA", itens: [] });
+      return false;
+    }
+    searchStoreInBrowser(message.payload || {})
+      .then(sendResponse)
+      .catch((error) => sendResponse({ ok: false, erro: String(error?.message || error), itens: [] }));
+    return true;
+  }
+
   if (message?.type === "GET_CURRENT_PRODUCT_URL") {
     activeTabFromNormalWindow()
       .then(async (tab) => {

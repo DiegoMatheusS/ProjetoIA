@@ -39,11 +39,40 @@ def search_deadline_seconds():
 _PARTNERS = {"MERCADO_LIVRE": "Mercado Livre", "MAGALU": "Magazine Luiza", "AMAZON": "Amazon"}
 
 
+class BrowserCandidate(BaseModel):
+    """Anúncio lido pela extensão na página de busca aberta no Chrome do usuário."""
+    url: str = Field(min_length=10, max_length=2000)
+    titulo: str = Field(min_length=2, max_length=500)
+    preco: float | None = Field(default=None, gt=0, lt=10_000_000)
+    precoAnterior: float | None = Field(default=None, gt=0, lt=10_000_000)
+    imagemUrl: str | None = Field(default=None, max_length=2000)
+
+
 class OfferDiscoveryRequest(BaseModel):
     loja: Literal["MERCADO_LIVRE", "MAGALU", "AMAZON"]
     consulta: str = Field(min_length=2, max_length=300)
     limite: int = Field(default=24, ge=1, le=100)
     somentePromocoes: bool = False
+    # Quando presente, a busca usa o que a extensão leu no navegador e não
+    # consulta as lojas pelo servidor (que elas bloqueiam).
+    candidatosNavegador: list[BrowserCandidate] | None = Field(default=None, max_length=120)
+
+
+def browser_candidates(store, rows):
+    """Converte a leitura da extensão em candidatos com preço da própria loja."""
+    candidates = []
+    for row in rows or []:
+        url = row.url.strip().split("#", 1)[0]
+        image = row.imagemUrl if (row.imagemUrl or "").startswith("https://") else None
+        if not is_product_url(store, url):
+            continue
+        raw = {
+            "ok": True, "title": row.titulo, "price": row.preco, "currency": "BRL",
+            "previous_price": row.precoAnterior, "available": True, "image_url": image,
+            "source": "NAVEGADOR_LOJA", "api_used": False,
+        } if row.preco else None
+        candidates.append({"url": url, "title": row.titulo, "raw": raw, "fonteCandidato": "NAVEGADOR_LOJA"})
+    return candidates
 
 
 def number(value):
@@ -189,13 +218,17 @@ def search_offers(payload, factory=StoreCandidates):
             elif not payload.somentePromocoes and len(pending) < limit:
                 pending.setdefault(key, result)
 
-    if payload.loja == "MERCADO_LIVRE":
+    if payload.candidatosNavegador is not None:
+        candidates = browser_candidates(payload.loja, payload.candidatosNavegador)
+        process(candidates, "ENCONTRADO" if candidates else "NAO_ENCONTRADO", "NAVEGADOR_LOJA")
+    elif payload.loja == "MERCADO_LIVRE":
         candidates, api_status = safe_results(source.api_results, query, limit)
         process(candidates, api_status, "API_MERCADO_LIVRE")
-    if len(products) < limit and time.monotonic() < deadline:
+    server_sources = payload.candidatosNavegador is None
+    if server_sources and len(products) < limit and time.monotonic() < deadline:
         candidates, status = safe_results(source.listing_results, query, max(24, min(limit * 2, 50)))
         process(candidates, status, "LISTAGEM_LOJA")
-    if len(products) < limit and time.monotonic() < deadline:
+    if server_sources and len(products) < limit and time.monotonic() < deadline:
         candidates, status = safe_results(source.indexed_results, query, max(12, min(limit * 2, 30)))
         process(candidates, status, "INDICE_WEB")
 
