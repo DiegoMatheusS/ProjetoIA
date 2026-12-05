@@ -75,3 +75,18 @@ def test_magalu_uses_surfsky_after_cloud_block(monkeypatch):
     assert result["ok"] is True
     assert result["source"] == "MAGALU_SURFSKY_CLOUD"
     assert result["tentativasColeta"][-1]["modo"] == "SURFSKY_ORIGINAL"
+
+
+def test_surfsky_auto_desliga_no_pc_windows(monkeypatch):
+    from src.scrapers import browser_scraper
+    from src.scrapers.browser_scraper import BrowserScraper
+
+    monkeypatch.setenv("SURFSKY_TOKEN", "x")
+    monkeypatch.delenv("SURFSKY_ENABLED", raising=False)
+    monkeypatch.setattr(browser_scraper.os, "name", "nt")
+    assert BrowserScraper().surfsky_configured() is False
+    monkeypatch.setenv("SURFSKY_ENABLED", "true")
+    assert BrowserScraper().surfsky_configured() is True
+    monkeypatch.setenv("SURFSKY_ENABLED", "false")
+    monkeypatch.setattr(browser_scraper.os, "name", "posix")
+    assert BrowserScraper().surfsky_configured() is False
