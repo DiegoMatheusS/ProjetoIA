@@ -98,3 +98,20 @@ def test_admin_issues_revocable_device_key_without_sharing_service_secret(enviro
     assert 'hash' not in listed[0] and 'chave' not in listed[0]
     environment.post('/admin/extensao/chaves/'+issued['id']+'/revogar',headers={'X-API-Key':'service-secret'})
     with pytest.raises(HTTPException): extension_owner(issued['chave'])
+
+
+def test_failed_import_is_logged_by_type_and_stack_without_the_message(environment, monkeypatch, caplog):
+    from src.extension import router_v2
+
+    def explode(payload):
+        raise RuntimeError('token=segredo-do-fornecedor https://exemplo.test/?key=abc')
+
+    monkeypatch.setattr(router_v2, '_import_v2_sync', explode)
+    identifier = create(environment, key='falha-registrada').json()['id']
+    with caplog.at_level('ERROR', logger='produto_ia.operacoes'):
+        operations._run(identifier)
+    assert 'RuntimeError' in caplog.text and 'explode' in caplog.text
+    assert 'segredo-do-fornecedor' not in caplog.text
+    stored = environment.get('/extensao/operacoes/' + identifier, headers={'X-API-Key': 'device-key'}).json()
+    assert stored['estado'] == 'FALHOU'
+    assert 'segredo' not in json.dumps(stored)

@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import contextvars
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import sqlite3
@@ -14,6 +15,7 @@ from fastapi import APIRouter, Header, HTTPException
 from .security import extension_owner, validate_service_key
 
 router = APIRouter(tags=['Operações da extensão'])
+logger = logging.getLogger('produto_ia.operacoes')
 _current = contextvars.ContextVar('import_operation', default=None)
 _pool = ThreadPoolExecutor(max_workers=max(1, min(4, int(os.getenv('PRODUTO_IA_IMPORT_CONCURRENCY', '1')))))
 _scheduled = set()
@@ -89,6 +91,14 @@ def _run(operation):
         # Mensagens de fornecedor podem conter URLs/credenciais. O histórico
         # guarda somente a mensagem pública do contrato HTTP, nunca traceback.
         detail = getattr(exc, 'detail', None)
+        # Só no log do servidor (nunca na resposta): tipo, etapa e a pilha de chamadas,
+        # sem a mensagem completa, que pode carregar URLs/credenciais de fornecedores.
+        frames = []
+        tb = exc.__traceback__
+        while tb is not None:
+            frames.append(f"{Path(tb.tb_frame.f_code.co_filename).name}:{tb.tb_lineno}:{tb.tb_frame.f_code.co_name}")
+            tb = tb.tb_next
+        logger.error('Operação %s falhou: %s em %s', operation, type(exc).__name__, ' > '.join(frames[-6:]))
         error = detail if isinstance(detail, (str, dict)) else 'Falha na importação. Revise os dados e tente novamente.'
         if type(exc).__name__ == 'MissingPriceError':
             result, state, error = {'status': 'PRECO_NAO_IDENTIFICADO', 'motivo': str(exc)}, 'CONCLUIDA', None
