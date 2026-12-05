@@ -166,6 +166,13 @@ def extension_registration_issues(
         if not isinstance(value, str) or not minimum <= len(value.strip()) <= maximum:
             issues.append(f"{field} ausente ou fora do formato aceito")
 
+    if category == "PLACA_VIDEO":
+        gpu = data.get("especificacaoPlacaVideo")
+        length = gpu.get("comprimentoMm") if isinstance(gpu, dict) else None
+        low, high = _GPU_DIMENSION_RANGES_MM["comprimentoMm"]
+        if not _is_number(length) or not low <= length <= high:
+            issues.append("especificacaoPlacaVideo.comprimentoMm não confirmado")
+
     if category == "ARMAZENAMENTO":
         specs = data.get("especificacaoArmazenamento")
         if isinstance(specs, dict) and specs.get("formato") == "M2":
