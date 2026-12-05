@@ -19,7 +19,17 @@ class BrowserScraper:
 
 
     def surfsky_configured(self):
-        return bool(os.getenv("SURFSKY_TOKEN", "").strip())
+        if not os.getenv("SURFSKY_TOKEN", "").strip():
+            return False
+        # SURFSKY_ENABLED=auto (padrão): no PC do admin (Windows, IP residencial)
+        # o Chromium local já abre as lojas e o Surfsky só acrescentava 20-60 s
+        # de espera antes de falhar. Em servidor (Linux/cloud) segue ligado.
+        mode = os.getenv("SURFSKY_ENABLED", "auto").strip().lower()
+        if mode in {"0", "false", "no", "nao", "não", "off"}:
+            return False
+        if mode in {"1", "true", "yes", "sim", "on"}:
+            return True
+        return os.name != "nt"
 
     def fetch_surfsky(self, url: str, interaction_profile: str | None = None):
         """Abre a pagina em um Chromium cloud do Surfsky.
