@@ -99,6 +99,11 @@ def _run(operation):
             frames.append(f"{Path(tb.tb_frame.f_code.co_filename).name}:{tb.tb_lineno}:{tb.tb_frame.f_code.co_name}")
             tb = tb.tb_next
         logger.error('Operação %s falhou: %s em %s', operation, type(exc).__name__, ' > '.join(frames[-6:]))
+        from .criabyte.client import CriaByteApiError
+        if isinstance(exc, CriaByteApiError):
+            # Resposta do próprio backend do CriaByte (status e motivo da validação):
+            # é o que explica um cadastro recusado, e não carrega credenciais de terceiros.
+            logger.error('Operação %s: resposta do CriaByte: %s', operation, str(exc)[:400])
         error = detail if isinstance(detail, (str, dict)) else 'Falha na importação. Revise os dados e tente novamente.'
         if type(exc).__name__ == 'MissingPriceError':
             result, state, error = {'status': 'PRECO_NAO_IDENTIFICADO', 'motivo': str(exc)}, 'CONCLUIDA', None

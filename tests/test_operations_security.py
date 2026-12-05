@@ -115,3 +115,17 @@ def test_failed_import_is_logged_by_type_and_stack_without_the_message(environme
     stored = environment.get('/extensao/operacoes/' + identifier, headers={'X-API-Key': 'device-key'}).json()
     assert stored['estado'] == 'FALHOU'
     assert 'segredo' not in json.dumps(stored)
+
+
+def test_backend_rejection_logs_status_and_reason_from_criabyte(environment, monkeypatch, caplog):
+    from src.criabyte.client import CriaByteApiError
+    from src.extension import router_v2
+
+    def rejected(payload):
+        raise CriaByteApiError('CriaByte HTTP 400: hardwarePayload.nome must be a string')
+
+    monkeypatch.setattr(router_v2, '_import_v2_sync', rejected)
+    identifier = create(environment, key='rejeitado-pelo-backend').json()['id']
+    with caplog.at_level('ERROR', logger='produto_ia.operacoes'):
+        operations._run(identifier)
+    assert 'CriaByte HTTP 400: hardwarePayload.nome must be a string' in caplog.text
