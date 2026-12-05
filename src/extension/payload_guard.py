@@ -25,6 +25,13 @@ _FONTE_FLOAT_1M = {
 }
 
 
+_GPU_DIMENSION_RANGES_MM = {
+    "comprimentoMm": (50, 600),
+    "alturaMm": (20, 300),
+    "espessuraMm": (5, 150),
+}
+
+
 def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
@@ -55,6 +62,21 @@ def sanitize_extension_hardware_payload(
         value = output.get(field)
         if value is not None and (not isinstance(value, str) or len(value) > limit):
             output.pop(field, None)
+
+    if category == "PLACA_VIDEO":
+        raw_gpu = output.get("especificacaoPlacaVideo")
+        if isinstance(raw_gpu, dict):
+            gpu = dict(raw_gpu)
+            # Medida impossível vem de leitura errada da página. Remove para o
+            # produto cair em revisão (usuário preenche) em vez de HTTP 400.
+            for field, (low, high) in _GPU_DIMENSION_RANGES_MM.items():
+                value = gpu.get(field)
+                if value is not None and (
+                    not _is_number(value) or not low <= value <= high
+                ):
+                    gpu.pop(field, None)
+            output["especificacaoPlacaVideo"] = gpu
+        return output
 
     if category != "FONTE":
         return output
